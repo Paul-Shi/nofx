@@ -18,16 +18,16 @@ type AIModelStore struct {
 
 // AIModel AI model configuration
 type AIModel struct {
-	ID              string          `gorm:"primaryKey" json:"id"`
-	UserID          string          `gorm:"column:user_id;not null;default:default;index" json:"user_id"`
-	Name            string          `gorm:"not null" json:"name"`
-	Provider        string          `gorm:"not null" json:"provider"`
-	Enabled         bool            `gorm:"default:false" json:"enabled"`
+	ID              string                 `gorm:"primaryKey" json:"id"`
+	UserID          string                 `gorm:"column:user_id;not null;default:default;index" json:"user_id"`
+	Name            string                 `gorm:"not null" json:"name"`
+	Provider        string                 `gorm:"not null" json:"provider"`
+	Enabled         bool                   `gorm:"default:false" json:"enabled"`
 	APIKey          crypto.EncryptedString `gorm:"column:api_key;default:''" json:"apiKey"`
-	CustomAPIURL    string          `gorm:"column:custom_api_url;default:''" json:"customApiUrl"`
-	CustomModelName string          `gorm:"column:custom_model_name;default:''" json:"customModelName"`
-	CreatedAt       time.Time       `json:"created_at"`
-	UpdatedAt       time.Time       `json:"updated_at"`
+	CustomAPIURL    string                 `gorm:"column:custom_api_url;default:''" json:"customApiUrl"`
+	CustomModelName string                 `gorm:"column:custom_model_name;default:''" json:"customModelName"`
+	CreatedAt       time.Time              `json:"created_at"`
+	UpdatedAt       time.Time              `json:"updated_at"`
 }
 
 func (AIModel) TableName() string { return "ai_models" }
@@ -171,6 +171,15 @@ func (s *AIModelStore) GetAnyEnabled() (*AIModel, error) {
 // Update updates AI model, creates if not exists
 // IMPORTANT: If apiKey is empty string, the existing API key will be preserved (not overwritten)
 func (s *AIModelStore) Update(userID, id string, enabled bool, apiKey, customAPIURL, customModelName string) error {
+	if strings.HasPrefix(id, "openrouter_") {
+		if customAPIURL == "" {
+			customAPIURL = "https://openrouter.ai/api/v1"
+		}
+		if customModelName == "" {
+			customModelName = openRouterDefaultModelName(id)
+		}
+	}
+
 	// Try exact ID match first
 	var existingModel AIModel
 	err := s.db.Where("user_id = ? AND id = ?", userID, id).First(&existingModel).Error
@@ -207,7 +216,9 @@ func (s *AIModelStore) Update(userID, id string, enabled bool, apiKey, customAPI
 	}
 
 	// Create new record
-	if provider == id && (provider == "deepseek" || provider == "qwen") {
+	if strings.HasPrefix(id, "openrouter_") {
+		provider = "openrouter"
+	} else if provider == id && (provider == "deepseek" || provider == "qwen") {
 		provider = id
 	} else {
 		parts := strings.Split(id, "_")
@@ -221,7 +232,9 @@ func (s *AIModelStore) Update(userID, id string, enabled bool, apiKey, customAPI
 	// Try to get name from existing model with same provider
 	var refModel AIModel
 	var name string
-	if err := s.db.Where("provider = ?", provider).First(&refModel).Error; err == nil {
+	if strings.HasPrefix(id, "openrouter_") {
+		name = openRouterModelDisplayName(id)
+	} else if err := s.db.Where("provider = ?", provider).First(&refModel).Error; err == nil {
 		name = refModel.Name
 	} else {
 		if provider == "deepseek" {
@@ -250,6 +263,48 @@ func (s *AIModelStore) Update(userID, id string, enabled bool, apiKey, customAPI
 		CustomModelName: customModelName,
 	}
 	return s.db.Create(newModel).Error
+}
+
+func openRouterModelDisplayName(id string) string {
+	switch id {
+	case "openrouter_deepseek":
+		return "OpenRouter DeepSeek"
+	case "openrouter_qwen":
+		return "OpenRouter Qwen"
+	case "openrouter_kimi":
+		return "OpenRouter Kimi"
+	case "openrouter_glm":
+		return "OpenRouter GLM"
+	case "openrouter_minimax":
+		return "OpenRouter MiniMax"
+	case "openrouter_xiaomi":
+		return "OpenRouter Xiaomi"
+	case "openrouter_tencent_hy3":
+		return "OpenRouter Tencent HY3"
+	default:
+		return "OpenRouter AI"
+	}
+}
+
+func openRouterDefaultModelName(id string) string {
+	switch id {
+	case "openrouter_deepseek":
+		return "deepseek/deepseek-v3.2-speciale"
+	case "openrouter_qwen":
+		return "qwen/qwen3-max"
+	case "openrouter_kimi":
+		return "moonshotai/kimi-k2-thinking"
+	case "openrouter_glm":
+		return "z-ai/glm-5"
+	case "openrouter_minimax":
+		return "minimax/minimax-m2.5"
+	case "openrouter_xiaomi":
+		return "xiaomi/mimo-v2-flash"
+	case "openrouter_tencent_hy3":
+		return "tencent/hy3-preview"
+	default:
+		return "deepseek/deepseek-v3.2-speciale"
+	}
 }
 
 // Create creates an AI model

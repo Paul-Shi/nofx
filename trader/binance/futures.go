@@ -60,9 +60,20 @@ type FuturesTrader struct {
 	cacheDuration time.Duration
 }
 
+const binanceFuturesTestnetURL = "https://testnet.binancefuture.com"
+
 // NewFuturesTrader creates futures trader
 func NewFuturesTrader(apiKey, secretKey string, userId string) *FuturesTrader {
+	return NewFuturesTraderWithTestnet(apiKey, secretKey, userId, false)
+}
+
+// NewFuturesTraderWithTestnet creates futures trader and optionally uses Binance USD-M Futures testnet.
+func NewFuturesTraderWithTestnet(apiKey, secretKey string, userId string, testnet bool) *FuturesTrader {
 	client := futures.NewClient(apiKey, secretKey)
+	if testnet {
+		client.BaseURL = binanceFuturesTestnetURL
+		logger.Infof("🧪 Using Binance Futures testnet: %s", binanceFuturesTestnetURL)
+	}
 
 	hookRes := hook.HookExec[hook.NewBinanceTraderResult](hook.NEW_BINANCE_TRADER, userId, client)
 	if hookRes != nil && hookRes.GetResult() != nil {

@@ -47,6 +47,9 @@ type OKXTrader struct {
 	// Position mode: "long_short_mode" (hedge) or "net_mode" (one-way)
 	positionMode string
 
+	// Simulated trading uses OKX demo trading by setting x-simulated-trading=1.
+	simulated bool
+
 	// HTTP client (proxy disabled)
 	httpClient *http.Client
 
@@ -110,6 +113,11 @@ func genOkxClOrdID() string {
 
 // NewOKXTrader creates OKX trader
 func NewOKXTrader(apiKey, secretKey, passphrase string) *OKXTrader {
+	return NewOKXTraderWithTestnet(apiKey, secretKey, passphrase, false)
+}
+
+// NewOKXTraderWithTestnet creates OKX trader and optionally enables OKX demo trading.
+func NewOKXTraderWithTestnet(apiKey, secretKey, passphrase string, testnet bool) *OKXTrader {
 	// Use default transport which respects system proxy settings
 	// OKX requires proxy in China due to DNS pollution
 	httpClient := &http.Client{
@@ -122,6 +130,7 @@ func NewOKXTrader(apiKey, secretKey, passphrase string) *OKXTrader {
 		secretKey:        secretKey,
 		passphrase:       passphrase,
 		isCrossMargin:    true,
+		simulated:        testnet,
 		httpClient:       httpClient,
 		cacheDuration:    15 * time.Second,
 		instrumentsCache: make(map[string]*OKXInstrument),
@@ -142,6 +151,9 @@ func NewOKXTrader(apiKey, secretKey, passphrase string) *OKXTrader {
 
 	logger.Infof("✓ OKX trader initialized with position mode: %s, default margin mode: %s",
 		trader.positionMode, trader.marginMode())
+	if trader.simulated {
+		logger.Infof("🧪 OKX simulated trading enabled (x-simulated-trading=1)")
+	}
 	return trader
 }
 
@@ -229,7 +241,11 @@ func (t *OKXTrader) doRequest(method, path string, body interface{}) ([]byte, er
 	req.Header.Set("OK-ACCESS-PASSPHRASE", t.passphrase)
 	req.Header.Set("Content-Type", "application/json")
 	// Set request header
-	req.Header.Set("x-simulated-trading", "0")
+	if t.simulated {
+		req.Header.Set("x-simulated-trading", "1")
+	} else {
+		req.Header.Set("x-simulated-trading", "0")
+	}
 
 	resp, err := t.httpClient.Do(req)
 	if err != nil {

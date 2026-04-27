@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { Trash2, Brain, ExternalLink } from 'lucide-react'
 import type { AIModel } from '../../types'
@@ -46,13 +46,17 @@ export function ModelConfigModal({
   const [baseUrl, setBaseUrl] = useState('')
   const [modelName, setModelName] = useState('')
 
-  // Always prefer allModels (supportedModels) for provider/id lookup;
-  // fall back to configuredModels for edit mode details (apiKey etc.)
-  const selectedModel =
-    allModels?.find((m) => m.id === selectedModelId) ||
-    configuredModels?.find((m) => m.id === selectedModelId)
+  const selectedTemplate =
+    allModels?.find((m) => m.id === selectedModelId) || null
   const configuredModel =
     configuredModels?.find((m) => m.id === selectedModelId) || null
+  const selectedModel = useMemo(
+    () =>
+      configuredModel
+        ? { ...(selectedTemplate || {}), ...configuredModel }
+        : selectedTemplate,
+    [configuredModel, selectedTemplate]
+  )
 
   useEffect(() => {
     if (editingModelId && selectedModel) {
@@ -83,10 +87,13 @@ export function ModelConfigModal({
     // Allow empty key when editing an existing model (backend preserves existing key)
     if (!key && !editingModelId) return
     const trimmedModelName = modelName.trim()
+    const defaultModelName =
+      selectedModel?.defaultModel ||
+      AI_PROVIDER_CONFIG[selectedModel?.provider || '']?.defaultModel
     const resolvedModelName =
       selectedModel?.provider === 'claw402'
         ? trimmedModelName || DEFAULT_CLAW402_MODEL
-        : trimmedModelName || undefined
+        : trimmedModelName || defaultModelName || undefined
     onSave(selectedModelId, key, baseUrl.trim() || undefined, resolvedModelName)
   }
 
@@ -1354,7 +1361,8 @@ function StandardProviderConfigForm({
           </div>
           <div className="text-xs" style={{ color: '#848E9C' }}>
             {selectedModel.provider} •{' '}
-            {AI_PROVIDER_CONFIG[selectedModel.provider]?.defaultModel ||
+            {selectedModel.defaultModel ||
+              AI_PROVIDER_CONFIG[selectedModel.provider]?.defaultModel ||
               selectedModel.id}
           </div>
         </div>
@@ -1485,7 +1493,11 @@ function StandardProviderConfigForm({
             type="url"
             value={baseUrl}
             onChange={(e) => onBaseUrlChange(e.target.value)}
-            placeholder={t('customBaseURLPlaceholder', language)}
+            placeholder={
+              selectedModel.provider === 'openrouter'
+                ? 'https://openrouter.ai/api/v1'
+                : t('customBaseURLPlaceholder', language)
+            }
             className="w-full px-4 py-3 rounded-xl"
             style={{
               background: '#0B0E11',
@@ -1526,7 +1538,11 @@ function StandardProviderConfigForm({
             type="text"
             value={modelName}
             onChange={(e) => onModelNameChange(e.target.value)}
-            placeholder={t('customModelNamePlaceholder', language)}
+            placeholder={
+              selectedModel.defaultModel ||
+              AI_PROVIDER_CONFIG[selectedModel.provider]?.defaultModel ||
+              t('customModelNamePlaceholder', language)
+            }
             className="w-full px-4 py-3 rounded-xl"
             style={{
               background: '#0B0E11',

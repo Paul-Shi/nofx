@@ -2,6 +2,7 @@ export interface AIModel {
   id: string
   name: string
   provider: string
+  defaultModel?: string
   enabled: boolean
   has_api_key?: boolean
   apiKey?: string

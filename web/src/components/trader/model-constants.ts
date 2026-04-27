@@ -31,6 +31,8 @@ export function getModelDisplayName(modelId: string): string {
       return 'Qwen'
     case 'claude':
       return 'Claude'
+    case 'openrouter':
+      return 'OpenRouter'
     default:
       return modelId.toUpperCase()
   }
@@ -103,6 +105,11 @@ export const AI_PROVIDER_CONFIG: Record<string, AIProviderConfig> = {
     defaultModel: 'gpt-5.2',
     apiUrl: 'https://platform.openai.com/api-keys',
     apiName: 'OpenAI',
+  },
+  openrouter: {
+    defaultModel: 'deepseek/deepseek-v3.2-speciale',
+    apiUrl: 'https://openrouter.ai/settings/keys',
+    apiName: 'OpenRouter',
   },
   claude: {
     defaultModel: 'claude-opus-4-6',
